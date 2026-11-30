@@ -51,10 +51,10 @@ vendor        /vendor        ext4  ro,barrier=1  wait,slotselect,logical
 
 # ⚠️ 这里**不要**写 /super。TWRP 在 Process_Fstab 末尾会自动造一个：
 #    `if (Get_Super_Status()) Setup_Super_Partition();`
-#    （bootable/recovery/partitionmanager.cpp:639 / :4726），它给的
+#    （bootable/recovery/partitionmanager.cpp:634 / :4708），它给的
 #    Backup_Path=/super、Current_File_System=emmc、Can_Be_Backed_Up=true、
 #    Can_Flash_Img=true、显示名 "Super (system system_ext product vendor)"。
-#    而 Add_Partition 只是 push_back、不做去重（:3894），我们自己再写一条
+#    而 Add_Partition 只是 push_back、不做去重（:3876），我们自己再写一条
 #    /super 会让分区表里出现两个同名项。参考设备（mondrian / sm84xx）的
 #    fstab 与 twrp.flags 里也都刻意没有 /super。
 

@@ -3,7 +3,7 @@
 #
 
 # 产品名。OrangeFox 的三处消费者都要求它以 twrp_ 开头、第二段是设备名：
-#   orangefox.mk:60        DEVICE := $(subst twrp_,,$(TARGET_PRODUCT))
+#   orangefox.mk:50        DEVICE := $(subst twrp_,,$(TARGET_PRODUCT))
 #   OrangeFox_vendor.sh:40 FOX_DEVICE=$(cut -d'_' -f2 <<<$TARGET_PRODUCT)
 # 于是产物名是 OrangeFox-<build>-gaokun3，default.prop 里的 twrp_gaokun3
 # 会被 ox 脚本替换成 fox_gaokun3。
@@ -27,7 +27,7 @@ PRODUCT_BRAND := Huawei
 PRODUCT_MODEL := MateBook E Go
 PRODUCT_MANUFACTURER := Huawei
 
-# 平台名。只用于 orangefox.mk:791 的 -DPRODUCT_PLATFORM 与 twrp-functions.cpp
+# 平台名。只用于 orangefox.mk:785 的 -DPRODUCT_PLATFORM 与 twrp-functions.cpp
 # 的版本行打印，取与 TARGET_BOARD_PLATFORM 一致的值。
 PRODUCT_PLATFORM := sc8280xp
 

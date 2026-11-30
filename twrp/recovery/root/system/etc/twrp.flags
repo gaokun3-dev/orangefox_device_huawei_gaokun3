@@ -24,7 +24,7 @@
 
 # 内置存储（/data/media/0）不在这里声明：本树没设 RECOVERY_SDCARD_ON_DATA，
 # 也没有 /sdcard /internal_sd /emmc 这些存盘点，Process_Fstab 之后
-# partitionmanager.cpp:593 的 datamedia 自动分支会命中，调用
+# partitionmanager.cpp:589 的 datamedia 自动分支会命中，调用
 # Dat->Setup_Data_Media() 把 /data 的 Storage_Path 设成 /data/media/0 并建
 # /sdcard 软链。参考设备再手写一条 /storage 是因为它们还要额外的 removable
 # 语义；本机写了只会在 MTP/列表里多出一个重复的存储项。

@@ -183,7 +183,7 @@ TW_DEFAULT_BRIGHTNESS := 2047
 # ---------------------------------------------------------------------------
 # 本机没有 health HAL 服务，主电池节点是 `gaokun-ec-battery`（标准名
 # `battery` 不存在）。设 TW_CUSTOM_BATTERY_PATH 会**自动**打开 legacy 路径
-# （`bootable/recovery/Android.mk:454`），直读 <path>/capacity 与 <path>/status。
+# （`bootable/recovery/Android.mk:395`），直读 <path>/capacity 与 <path>/status。
 TW_CUSTOM_BATTERY_PATH := "/sys/class/power_supply/gaokun-ec-battery"
 
 # ---------------------------------------------------------------------------
