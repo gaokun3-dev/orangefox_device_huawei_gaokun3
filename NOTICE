@@ -1,0 +1,12 @@
+orangefox_device_huawei_gaokun3
+Copyright 2026 SZTMBABY and contributors
+
+OrangeFox Recovery device tree for the Huawei MateBook E Go (sc8280xp,
+codename gaokun3).
+
+This repository is licensed under the GNU General Public License, version 3
+or (at your option) any later version. See LICENSE for the full text.
+
+vendorsetup.sh is based on the OrangeFox Recovery Project template
+(Copyright (C) 2020-2026 The OrangeFox Recovery Project), which is likewise
+licensed under the GNU General Public License, version 3 or any later version.
