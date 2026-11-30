@@ -2,12 +2,14 @@
 # BoardConfig for Huawei MateBook E Go (sc8280xp / gaokun3) -- OrangeFox recovery
 #
 
-# recovery-only 设备树。所有硬件事实与内核侧的值都对齐
+# recovery-only 设备树。所有硬件事实与内核侧的值都对齐 gaokun-android 仓库的
 # `device/huawei/gaokun3/BoardConfig.mk`（同一台机器、同一个预置内核），
 # 差异只在「这次只要 recovery 镜像」这一点上。
 #
 # ⚠️ 本树不设 COMMON_SOC：本机没有 `<soc>-common` 对应物。公共内容就写在
 #    本文件与 `device-gaokun3.mk` 里。
+
+DEVICE_PATH := device/huawei/gaokun3
 
 # ---------------------------------------------------------------------------
 # 架构
@@ -39,14 +41,15 @@ TARGET_OTA_ASSERT_DEVICE := gaokun3
 # ---------------------------------------------------------------------------
 TARGET_NO_KERNEL := false
 
-# 必须显式置空。`refs/fox-vendor-twrp/config/BoardConfigKernel.mk` 里是
+# 必须显式置空。`vendor/twrp/config/BoardConfigKernel.mk` 里是
 # `TARGET_KERNEL_SOURCE ?= $(TARGET_AUTO_KDIR)`，而 TARGET_AUTO_KDIR 由
 # `sed 's/^device/kernel/g'` 从 TARGET_DEVICE_DIR 推导、永远非空 ⇒ 不置空就会
-# 走「编译内核」分支去找一个不存在的 `kernel/huawei/gaokun3-fox`。
+# 走「编译内核」分支去找一个不存在的 `kernel/huawei/gaokun3`。
 # 本机内核在树外编（主线 + gaokun3 补丁栈），只提供 vmlinuz.efi 预置件。
 TARGET_KERNEL_SOURCE :=
 
-TARGET_PREBUILT_KERNEL := device/huawei/gaokun3/prebuilt-boot/vmlinuz.efi
+# 预置件不入库，放置方法见 README.md。
+TARGET_PREBUILT_KERNEL := $(DEVICE_PATH)/prebuilt-boot/vmlinuz.efi
 BOARD_USES_GENERIC_KERNEL_IMAGE := false
 
 # header v2：kernel + ramdisk + dtb 全在同一个 boot/recovery 分区里。
@@ -59,12 +62,12 @@ BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 #    `BOARD_PREBUILT_DTBIMAGE_DIR with BOARD_INCLUDE_DTB_IN_BOOTIMG != true
 #     is not supported`，表象很像设备树没被拉全。
 BOARD_INCLUDE_DTB_IN_BOOTIMG := true
-BOARD_PREBUILT_DTBIMAGE_DIR := device/huawei/gaokun3/prebuilt-boot/dtb
+BOARD_PREBUILT_DTBIMAGE_DIR := $(DEVICE_PATH)/prebuilt-boot/dtb
 
 BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 67108864
-# 本机没有独立 recovery 分区：recovery 镜像只是构建产物，最终把它解出来的
-# ramdisk 铺到 ESP 的槽目录里（见 `device/huawei/gaokun3/AndroidBoard.mk`）。
+# 本机没有独立 recovery 分区：recovery 镜像只是构建产物，设备上只使用其中的
+# ramdisk（见 README.md）。
 BOARD_USES_FULL_RECOVERY_IMAGE := false
 
 # ⚠️ 绝对不要加 earlycon=efifb，会挂死本机启动。
@@ -135,13 +138,8 @@ AB_OTA_PARTITIONS += boot system system_ext product vendor
 # ---------------------------------------------------------------------------
 # 让构建系统把本目录的 twrp.fstab 装成 /system/etc/twrp.fstab。
 # TWRP 的读取顺序是 /etc/twrp.fstab 优先、找不到才退 /etc/recovery.fstab
-# （`refs/fox-recovery/twrp.cpp:534`），所以文件名必须叫 twrp.fstab。
-#
-# 用 TARGET_DEVICE_DIR 而不是 DEVICE_PATH：board_config.mk 在 include 本文件
-# **之前** 就把 TARGET_DEVICE_DIR 定成了 BoardConfig.mk 所在目录
-# （`TARGET_DEVICE_DIR := $(patsubst %/,%,$(dir $(board_config_mk)))`），
-# 而 DEVICE_PATH 是产品 makefile 里的变量，board 配置阶段不保证已经求值。
-TARGET_RECOVERY_FSTAB := $(TARGET_DEVICE_DIR)/twrp.fstab
+# （`bootable/recovery/twrp.cpp:534`），所以文件名必须叫 twrp.fstab。
+TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/twrp.fstab
 
 # ---------------------------------------------------------------------------
 # 显示
@@ -159,7 +157,7 @@ TW_ROTATION := 0
 TARGET_SCREEN_WIDTH := 1600
 TARGET_SCREEN_HEIGHT := 2560
 
-# 主题只有 portrait_hdpi 存在（`refs/fox-recovery/gui/theme/` 下只有
+# 主题只有 portrait_hdpi 存在（`bootable/recovery/gui/theme/` 下只有
 # common、extra-languages、portrait_hdpi 三个目录），选错会在构建期
 # `theme selection failed` 直接失败。
 TW_THEME := portrait_hdpi
@@ -185,7 +183,7 @@ TW_DEFAULT_BRIGHTNESS := 2047
 # ---------------------------------------------------------------------------
 # 本机没有 health HAL 服务，主电池节点是 `gaokun-ec-battery`（标准名
 # `battery` 不存在）。设 TW_CUSTOM_BATTERY_PATH 会**自动**打开 legacy 路径
-# （`refs/fox-recovery/Android.mk:454`），直读 <path>/capacity 与 <path>/status。
+# （`bootable/recovery/Android.mk:454`），直读 <path>/capacity 与 <path>/status。
 TW_CUSTOM_BATTERY_PATH := "/sys/class/power_supply/gaokun-ec-battery"
 
 # ---------------------------------------------------------------------------

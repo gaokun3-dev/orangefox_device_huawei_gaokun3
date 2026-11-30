@@ -1,51 +1,37 @@
-# OrangeFox Recovery 设备树（`gaokun3`）
+# OrangeFox Recovery设备树（`gaokun3`）
 
-Huawei MateBook E Go（`gaokun3`，Snapdragon 8cx Gen 3 / `SC8280XP`）的 OrangeFox Recovery 设备树。本机是 UEFI + systemd-boot + 主线内核的 Android 设备，**没有 recovery 分区**，recovery 以独立 initrd 的形式经 ESP 上的 BLS 启动条目加载。
+Huawei MateBook E Go（`gaokun3`，Snapdragon 8cx Gen 3 / `SC8280XP`）的OrangeFox Recovery设备树。本机是UEFI + systemd-boot + 主线内核的Android设备，**没有recovery分区**，recovery以独立initrd的形式经ESP上的BLS启动条目加载。
 
-本目录只负责编出 recovery 的 ramdisk，不构建完整 Android 系统，也不产出可刷的分区镜像。Android 本体见并列的 [`device/huawei/gaokun3/`](../gaokun3/)。
+本仓库只负责编出recovery的ramdisk，不构建完整Android系统，也不产出可刷的分区镜像。Android本体的设备树在[gaokun-android](https://github.com/gaokun3-dev/gaokun-android)仓库的`device/huawei/gaokun3/`。
 
-## 一、产出物如何进入设备
+## 一、产出物
 
-本目录编出的 `recovery.img` 只用于取出其中的 ramdisk 段，[`../gaokun3/AndroidBoard.mk`](../gaokun3/AndroidBoard.mk)把它装成`vendor/boot/recovery-ramdisk.img`，随 vendor 走 OTA payload，再由[`../gaokun3/bin/gaokun3-ota-postinstall.sh`](../gaokun3/bin/gaokun3-ota-postinstall.sh)铺到 ESP 上该槽的目录并派生一个recovery启动项。
+编出的`recovery.img`只用于取出其中的ramdisk段。kernel与dtb段不进入设备：本机recovery与系统共用同一个内核与DTB，启动recovery时使用该槽已有的`Image`与`gaokun3.dtb`，只把initrd换成这份ramdisk。也就是说编出的镜像只有ramdisk段是有效数据，**整镜像不可刷**。
 
-`recovery.img`里的kernel与dtb段不进入设备：本机recovery与系统共用同一个内核与DTB（实测两份镜像的kernel段`sha256`完全相同），recovery启动项直接复用该槽已有的`Image`与`gaokun3.dtb`。也就是说本目录编出的镜像只有ramdisk段是有效数据，**整镜像不可刷**。
+这份ramdisk如何安装到设备上，正在gaokun-android的[#244](https://github.com/gaokun3-dev/gaokun-android/pull/244)中讨论。
 
-要换用别的recovery（或本仓CI产出物），把它的ramdisk放进[`../gaokun3/recovery-ramdisk/`](../gaokun3/recovery-ramdisk/README.md)即可，不必走本目录的构建。
+## 二、构建
 
-## 二、目录为什么叫 `gaokun3-fox`
-
-AOSP的`build/make/core/board_config.mk`用`find device -maxdepth 4 -path '*/$(TARGET_DEVICE)/BoardConfig.mk'`定位板级配置，且`TARGET_DEVICE_DIR`不允许在makefile里指定（只能从命令行给）。若本目录直接命名`gaokun3`，就会与已有的Android树撞名：同一棵树里会报`Multiple board config files for TARGET_DEVICE`，而只拷一棵树时又会命中另一棵。
-
-因此仓库里的目录名带`-fox`后缀，`PRODUCT_DEVICE`仍是`gaokun3`；构建时把本目录**拷成**OrangeFox树里的`device/huawei/gaokun3`：
-
-```sh
-cp -a <本仓>/device/huawei/gaokun3-fox <OrangeFox 树>/device/huawei/gaokun3
-```
-
-拷贝后的名字与`PRODUCT_DEVICE`一致，`lunch twrp_gaokun3-eng`才能正确定位到`BoardConfig.mk`。`twrp_gaokun3.mk`里的`DEVICE_PATH`从`$(lastword $(MAKEFILE_LIST))`派生（即本文件所在目录），既不从`PRODUCT_DEVICE`反推、也不是写死的字面量，所以仓库原名与拷贝后的名字都能直接用，拷贝后无需改任何文件。
-
-## 三、构建
-
-按[OrangeFox构建指南](https://wiki.orangefox.tech/dev/building)用官方同步脚本准备源码，应用[OrangeFox补丁队列](../../../patches/orangefox/)，再复制设备树：
+按[OrangeFox构建指南](https://wiki.orangefox.tech/dev/building)用官方同步脚本准备源码，把本仓库放到`device/huawei/gaokun3`，再应用`patches/`下的补丁：
 
 ```sh
 git clone https://gitlab.com/OrangeFox/sync.git orangefox-sync
 (cd orangefox-sync && ./orangefox_sync.sh --branch 12.1 --path "$HOME/fox_12.1")
 cd "$HOME/fox_12.1"
 
-repo_dir=/path/to/Gaokun-Android
-bash "$repo_dir/scripts/orangefox-apply-patches.sh" "$PWD"
-mkdir -p device/huawei
-cp -a "$repo_dir/device/huawei/gaokun3-fox" device/huawei/gaokun3
+git clone -b fox_12.1 https://github.com/gaokun3-dev/orangefox_device_huawei_gaokun3.git device/huawei/gaokun3
+bash device/huawei/gaokun3/patches/apply.sh .
 
 source build/envsetup.sh
 lunch twrp_gaokun3-eng
 mka recoveryimage
 ```
 
-`BoardConfig.mk`里的内核与DTB指向[`../gaokun3/prebuilt-boot/`](../gaokun3/prebuilt-boot/README.md)：本机内核在树外编译（主线 + gaokun3补丁栈），构建只消费预置的`vmlinuz.efi`与`dtb/gaokun3.dtb`。这两个文件不入库，需按那份说明自行放置。
+`BoardConfig.mk`里的内核与DTB指向本仓库的`prebuilt-boot/`，这个目录已在`.gitignore`中忽略。构建前需要放入`prebuilt-boot/vmlinuz.efi`与`prebuilt-boot/dtb/gaokun3.dtb`，获取方式见gaokun-android的[`prebuilt-boot/README.md`](https://github.com/gaokun3-dev/gaokun-android/blob/dev/device/huawei/gaokun3/prebuilt-boot/README.md)。这两个文件只用于让`recoveryimage`目标能够生成，不会进入设备。
 
-## 四、文件说明
+`patches/apply.sh`可以重复运行，已应用的补丁会跳过。在源码树路径之后加`--check`（`bash device/huawei/gaokun3/patches/apply.sh . --check`）只检查、不修改源码树。`patches/`下的补丁修正的是OrangeFox自身的问题，与本机无关，被OrangeFox上游合入后即可删除。
+
+## 三、文件说明
 
 | 文件 | 作用 |
 | --- | --- |
@@ -57,10 +43,12 @@ mka recoveryimage
 | `twrp.fstab` | TWRP分区表。TWRP优先读`/etc/twrp.fstab`，不存在才退`/etc/recovery.fstab` |
 | `twrp/recovery/root/init.recovery.gaokun3.rc` | 设备专用init片段，由`/init.rc`的`import /init.recovery.${ro.hardware}.rc`引入 |
 | `twrp/recovery/root/system/etc/twrp.flags` | 分区在界面上的显示名与可用操作，安装到ramdisk的`/etc/twrp.flags` |
+| `patches/` | 对OrangeFox `bootable/recovery`的补丁与应用脚本`apply.sh` |
+| `prebuilt-boot/` | 预置内核与DTB（不入库） |
 
 `twrp/`下的内容通过`TARGET_RECOVERY_DEVICE_DIRS`覆盖进`$(TARGET_RECOVERY_ROOT_OUT)`，这是TWRP设备树的通用机制，不需要额外的make规则。
 
-## 五、本机硬件与内核带来的取舍
+## 四、本机硬件与内核带来的取舍
 
 这些是本设备树的实际依据，改任何一个之前请先确认设备侧事实没有变。
 
@@ -116,7 +104,7 @@ TWRP大量硬编码`/dev/block/bootdevice/by-name/...`，而UEFI启动没有boot
 
 `fox_16.0`把一批旧名字改成了硬错误（`$(error ... is obsolete)`），照抄老设备树会直接构建失败。本设备树已避开：`FOX_USE_NANO_EDITOR`（nano现在默认从源码构建，要排除用`FOX_EXCLUDE_NANO_EDITOR=1`）、`FOX_USE_DMCTL`（改成`OF_USE_DMCTL`）、`OF_VIRTUAL_AB_DEVICE`（改成`FOX_VIRTUAL_AB_DEVICE`）、`OF_AB_DEVICE`、`OF_VANILLA_BUILD`、`TW_INCLUDE_INJECTTWRP`等。
 
-## 六、验证
+## 五、验证
 
 完整构建在同步了OrangeFox 12.1源码的Linux环境中进行。先确认`lunch twrp_gaokun3-eng`选中了`gaokun3`，再构建并检查ramdisk。设备树本身可以做以下检查：
 
@@ -127,9 +115,9 @@ TWRP大量硬编码`/dev/block/bootdevice/by-name/...`，而UEFI启动没有boot
   ```
 - `twrp.fstab`与`twrp/recovery/root/system/etc/twrp.flags`里同一挂载点的块设备必须一致（flags文件的条目会覆盖fstab的块设备）
 
-产出的`recovery.img`装到设备上后，recovery启动项默认不创建（`persist.vendor.gaokun3.recovery_entry`不是`1`时跳过），要试需显式打开，见[`../gaokun3/recovery-ramdisk/`](../gaokun3/recovery-ramdisk/README.md)。
+上机方式见第一节。
 
-## 七、已知限制
+## 六、已知限制
 
 - **没有recovery分区**，recovery只能从ESP引导，无法用`fastboot flash recovery`。
 - **只出ramdisk**，`recovery.img`的kernel与dtb段是预置件的拷贝，整镜像不可刷。

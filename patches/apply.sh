@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
-# 把本仓 patches/orangefox/ 下的补丁应用到一棵 OrangeFox（TeamWin 12.1）源码树。
+# 把本仓库 patches/ 下的补丁应用到一棵 OrangeFox（TeamWin 12.1）源码树的 bootable/recovery。
 #
-# 用法：
-#   bash scripts/orangefox-apply-patches.sh <OrangeFox源码树>
-#   bash scripts/orangefox-apply-patches.sh <OrangeFox源码树> --check   # 只检查，不改动
-#
-# ★ 为什么这些补丁不放 patches/android/：
-#   patches/android/<目录>/ 由 scripts/crdroid-tree-fixes.py 按其中的 PROJECTS 表
-#   映射成 crDroid 树里的项目路径，并且【遇到未登记目录会直接退出 1】。而这里的
-#   目标是 OrangeFox 自己的 bootable/recovery，与 crDroid 树里同名项目不是同一份
-#   代码 —— 它没有 partitionmanager.cpp，登记进 PROJECTS 反而会让 crDroid 构建失败。
-#   所以另立顶层目录与消费者，两边互不干扰。
+# 用法（在 OrangeFox 源码树根目录下）：
+#   bash device/huawei/gaokun3/patches/apply.sh .
+#   bash device/huawei/gaokun3/patches/apply.sh . --check   # 只检查，不改动
 #
 # 幂等：已经打上的补丁会被跳过（用反向 --check 判定），可以反复跑。
 #
-# ⚠️ 与 crdroid-tree-fixes.py 一致，这里【不接受 fuzz】：OrangeFox 树是
-#   orangefox_sync.sh 同步下来的干净树，打不上就是上游动了，应当大声报错。
+# ⚠️ 这里【不接受 fuzz】：OrangeFox 树是 orangefox_sync.sh 同步下来的干净树，
+#   打不上就是上游动了，应当大声报错。
 set -uo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -50,7 +43,7 @@ targets() { sed -n 's|^diff --git a/\(.*\) b/.*|\1|p' "$1"; }
 fail=0
 n_ok=0
 n_skip=0
-for p in "$REPO"/patches/orangefox/*.patch; do
+for p in "$REPO"/patches/*.patch; do
     # 没有补丁时 glob 原样返回，跳过
     [ -f "$p" ] || continue
     name=$(basename "$p")
@@ -101,7 +94,7 @@ if [ "$fail" -ne 0 ]; then
     exit 1
 fi
 if [ "$MODE" = "--check" ]; then
-    echo "✓ patches/orangefox/ 与 $PROJECT 一致"
+    echo "✓ patches/ 与 $PROJECT 一致"
 else
     echo "✓ 完成（新打 $n_ok，已有 $n_skip）"
 fi

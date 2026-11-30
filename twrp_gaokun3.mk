@@ -2,12 +2,6 @@
 # twrp_gaokun3.mk -- gaokun3 的 OrangeFox 产品定义
 #
 
-# 本目录在仓库里叫 gaokun3-fox，是为了和已有的 Android 树 device/huawei/gaokun3
-# 并存；但 AOSP 的 board_config.mk 用 `find device -maxdepth 4 -path
-# '*/<TARGET_DEVICE>/BoardConfig.mk'` 定位 BoardConfig，且 TARGET_DEVICE_DIR
-# 不允许在 makefile 里手工指定（只能在命令行给）。所以构建时必须把本目录拷成
-# OrangeFox 树里的 device/huawei/gaokun3，见 README.md。
-
 # 产品名。OrangeFox 的三处消费者都要求它以 twrp_ 开头、第二段是设备名：
 #   orangefox.mk:60        DEVICE := $(subst twrp_,,$(TARGET_PRODUCT))
 #   OrangeFox_vendor.sh:40 FOX_DEVICE=$(cut -d'_' -f2 <<<$TARGET_PRODUCT)
@@ -16,16 +10,10 @@
 PRODUCT_NAME := twrp_gaokun3
 PRODUCT_DEVICE := gaokun3
 
-# 本目录。不能从 PRODUCT_DEVICE 反推（模板 refs/fox-device-mondrian 是
-# `DEVICE_PATH := device/$(PRODUCT_BRAND)/$(PRODUCT_DEVICE)`，本机 PRODUCT_DEVICE
-# 是 gaokun3，反推会指到隔壁的 Android 树上去）；也不能写死字面量
-# device/huawei/gaokun3-fox —— 构建时本目录会被拷成 OrangeFox 树里的
-# device/huawei/gaokun3，写死就指到不存在的路径了。
-#
-# 因此从本文件自己的位置派生。用 lastword 而不是 firstword：MAKEFILE_LIST
-# 会在每个 makefile 被读入时追加，执行到本行时**本文件就是表尾**；
-# firstword 拿到的是 AOSP 顶层的 main.mk，不是这里。
-DEVICE_PATH := $(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
+# 本仓库在 OrangeFox 源码树里的位置。不要照抄模板里的
+# `device/$(PRODUCT_BRAND)/$(PRODUCT_DEVICE)`：本机 PRODUCT_BRAND 是 Huawei（首字母大写），
+# 拼出来的 device/Huawei/gaokun3 不存在。
+DEVICE_PATH := device/huawei/gaokun3
 
 # 没有 <soc>-common 那样的公共子树，公共内容直接写在 device-gaokun3.mk 和
 # BoardConfig.mk 里，两个路径都指回本目录。

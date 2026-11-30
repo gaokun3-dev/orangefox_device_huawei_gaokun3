@@ -1,7 +1,7 @@
 # TWRP fstab for Huawei MateBook E Go (gaokun3 / SC8280XP)
 #
 # 格式说明：本文件是 v2 与 v1 混排，TWRP 逐行判定
-# （`refs/fox-recovery/partition.cpp` 的 Process_Fstab_Line）：
+# （`bootable/recovery/partition.cpp` 的 Process_Fstab_Line）：
 #   * 首字段以 /dev/ 或 /devices/ 开头  → v2：<device> <mount> <fs> <fs 选项> <twr 标志>
 #   * 首字段不以 / 开头（如 system）    → v2 的逻辑分区写法：<名字> <mount> <fs> ...
 #   * 首字段以 / 开头但不是 /dev/       → v1：<mount> <fs> <device> [<备用 device>] flags=...
@@ -33,7 +33,7 @@ product       /product       ext4  ro,barrier=1  wait,slotselect,logical
 vendor        /vendor        ext4  ro,barrier=1  wait,slotselect,logical
 
 # --- 普通分区 -----------------------------------------------------------------
-# /data 是明文 ext4（`device/huawei/gaokun3/fstab.gaokun3` 里没有 fileencryption，
+# /data 是明文 ext4（gaokun-android 的 `device/huawei/gaokun3/fstab.gaokun3` 里没有 fileencryption，
 # 也没有 FBE/FDE）。内置存储 = /data/media/0，交给 TWRP 的 datamedia 自动处理。
 /dev/block/by-name/userdata    /data      ext4  noatime,nosuid,nodev,discard  wait,formattable
 
@@ -51,7 +51,7 @@ vendor        /vendor        ext4  ro,barrier=1  wait,slotselect,logical
 
 # ⚠️ 这里**不要**写 /super。TWRP 在 Process_Fstab 末尾会自动造一个：
 #    `if (Get_Super_Status()) Setup_Super_Partition();`
-#    （refs/fox-recovery/partitionmanager.cpp:639 / :4726），它给的
+#    （bootable/recovery/partitionmanager.cpp:639 / :4726），它给的
 #    Backup_Path=/super、Current_File_System=emmc、Can_Be_Backed_Up=true、
 #    Can_Flash_Img=true、显示名 "Super (system system_ext product vendor)"。
 #    而 Add_Partition 只是 push_back、不做去重（:3894），我们自己再写一条

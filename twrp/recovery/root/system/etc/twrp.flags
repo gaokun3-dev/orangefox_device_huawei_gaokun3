@@ -1,7 +1,7 @@
 # TWRP flags for Huawei MateBook E Go (gaokun3 / SC8280XP)
 #
 # 落点必须是 recovery ramdisk 里的 /etc/twrp.flags —— TWRP 在
-# `refs/fox-recovery/partitionmanager.cpp` 的 Process_Fstab() 开头
+# `bootable/recovery/partitionmanager.cpp` 的 Process_Fstab() 开头
 # 硬编码 fopen("/etc/twrp.flags")。因为 ramdisk 里 /etc 是指向 /system/etc
 # 的软链，所以本文件放在 twrp/recovery/root/system/etc/twrp.flags。
 #

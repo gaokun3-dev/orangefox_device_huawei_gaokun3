@@ -14,7 +14,7 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
 # 动态分区：system/system_ext/product/vendor 都在 super 里。
 PRODUCT_USE_DYNAMIC_PARTITIONS := true
 
-# Virtual A/B。device/huawei/gaokun3 走的是 launch.mk（不做压缩快照，因为
+# Virtual A/B。gaokun-android 的 device/huawei/gaokun3 走的是 launch.mk（不做压缩快照，因为
 # 内核有 CONFIG_DM_SNAPSHOT 但缺 CONFIG_DM_USER），这里保持一致。
 $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/launch.mk)
 
