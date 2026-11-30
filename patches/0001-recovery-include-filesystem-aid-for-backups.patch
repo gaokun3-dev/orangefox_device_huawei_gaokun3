@@ -15,7 +15,7 @@ Upstream-Status: Pending
  1 file changed, 1 insertion(+)
 
 diff --git a/partitionmanager.cpp b/partitionmanager.cpp
-index b52a7d4..15faaed 100644
+index b52a7d4..15faaed 100755
 --- a/partitionmanager.cpp
 +++ b/partitionmanager.cpp
 @@ -61,6 +61,7 @@
