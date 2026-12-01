@@ -1,9 +1,21 @@
 # 华为MateBook E Go（gaokun3 / SC8280XP）recovery专用init配置
 # 由/init.rc通过import /init.recovery.${ro.hardware}.rc引入。
 
+on init
+    setprop sys.usb.configfs 1
+    setprop sys.usb.controller a600000.usb
+    setprop ro.recovery.usb.vid 18D1
+    setprop ro.recovery.usb.adb.pid D001
+    setprop ro.recovery.usb.fastboot.pid 4EE0
+
 on fs
     # UEFI引导不提供ro.boot.bootdevice，直接将PCIe控制器块设备目录链接至/dev/block/bootdevice。
     symlink /dev/block/platform/soc@0/1c20000.pcie /dev/block/bootdevice
+
+on post-fs && property:sys.usb.configfs=1 && property:ro.serialno=""
+    # UEFI未传序列号时，空USB序列号字符串会使Windows枚举失败。
+    # fs已创建gadget，boot启动ADB前从SMBIOS补入硬件序列号。
+    copy /sys/class/dmi/id/product_serial /config/usb_gadget/g1/strings/0x409/serialnumber
 
 on boot
     setprop sys.usb.config adb
