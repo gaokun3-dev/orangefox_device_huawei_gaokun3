@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-# 把本仓库 patches/ 下的补丁应用到一棵 OrangeFox（TeamWin 12.1）源码树的 bootable/recovery。
+# 将本仓库patches/下的补丁应用到OrangeFox源码树的bootable/recovery。
 #
-# 用法（在 OrangeFox 源码树根目录下）：
+# 用法（在OrangeFox源码树根目录下执行）：
 #   bash device/huawei/gaokun3/patches/apply.sh .
-#   bash device/huawei/gaokun3/patches/apply.sh . --check   # 只检查，不改动
+#   bash device/huawei/gaokun3/patches/apply.sh . --check   # 仅检查，不修改源码树
 #
-# 幂等：已经打上的补丁会被跳过（用反向 --check 判定），可以反复跑。
-#
-# ⚠️ 这里【不接受 fuzz】：OrangeFox 树是 orangefox_sync.sh 同步下来的干净树，
-#   打不上就是上游动了，应当大声报错。
+# 已应用的补丁会通过反向--check跳过，支持重复执行；不接受fuzz，匹配失败时显式报错。
 set -uo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -16,9 +13,9 @@ TREE=${1:-}
 MODE=${2:-apply}
 PROJECT=bootable/recovery
 
-[ -n "$TREE" ] || { echo "用法: $0 <OrangeFox源码树> [--check]" >&2; exit 2; }
+[ -n "$TREE" ] || { echo "用法：$0 <OrangeFox源码树> [--check]" >&2; exit 2; }
 [ -d "$TREE/$PROJECT" ] || {
-    echo "✗ $TREE/$PROJECT 不存在 —— 这看着不像同步好的 OrangeFox 源码树" >&2; exit 2; }
+    echo "错误：未找到$TREE/$PROJECT，请确认路径指向有效的OrangeFox源码树" >&2; exit 2; }
 
 TREE=$(cd "$TREE" && pwd)
 PROJ="$TREE/$PROJECT"
@@ -26,75 +23,68 @@ PROJ="$TREE/$PROJECT"
 gitp() { git -C "$PROJ" "$@"; }
 
 gitp rev-parse --git-dir >/dev/null 2>&1 || {
-    echo "✗ $PROJ 不是 git 仓库，无法判定补丁是否已打上" >&2; exit 2; }
+    echo "错误：$PROJ不是git仓库，无法检查补丁状态" >&2; exit 2; }
 
-# ⚠️ `git apply` 把补丁里的路径解释成【仓库根】下的相对路径，不是当前目录。
-#   `repo sync` 出来的 OrangeFox 树里 bootable/recovery 是独立仓库，前缀为空，
-#   补丁路径直接可用；若那棵树整棵只是一个仓库，bootable/recovery 就退化成子
-#   目录，必须补 --directory 前缀，否则每个补丁都会被当成"文件不存在"而 Skipped
-#   —— 而 Skipped 的退出码是 0，正反两个方向都"成功"，会被误判成"已打过"。
+# git apply按git仓库根目录解析路径。bootable/recovery作为独立仓库时前缀为空；
+# 若整棵源码树位于同一个git仓库下，需通过--directory补齐相对前缀。
 PREFIX=$(gitp rev-parse --show-prefix)
 DIRARG=()
 [ -n "$PREFIX" ] && DIRARG=("--directory=$PREFIX")
 
-# 只考虑补丁涉及的文件在源文件里的路径，用来做存在性核对
 targets() { sed -n 's|^diff --git a/\(.*\) b/.*|\1|p' "$1"; }
 
 fail=0
 n_ok=0
 n_skip=0
 for p in "$REPO"/patches/*.patch; do
-    # 没有补丁时 glob 原样返回，跳过
     [ -f "$p" ] || continue
     name=$(basename "$p")
 
-    # 前置核对：补丁要改的文件必须真实存在。
-    # git apply --check 对「文件不存在」的补丁两个方向都返回 0，只打印
-    # Skipped patch，不先查一遍的话，指错树会静默报成"已打过"。
+    # 预先核对目标文件是否存在：git apply --check对不存在的文件正反方向均返回0并打印Skipped patch。
     missing=""
     while read -r f; do
         [ -n "$f" ] || continue
         [ -f "$PROJ/$f" ] || missing="$missing $f"
     done <<< "$(targets "$p")"
     if [ -n "$missing" ]; then
-        echo "  ✗ $name：目标文件不存在 ——$missing"
-        echo "      这棵树不是该补丁对应的 $PROJECT" >&2
+        echo "  [失败] $name：未找到目标文件：$missing"
+        echo "      目标目录与该补丁对应的$PROJECT不匹配" >&2
         fail=$((fail + 1))
         continue
     fi
 
     if gitp apply "${DIRARG[@]}" --check -R "$p" >/dev/null 2>&1; then
-        echo "  = $name：已打过"
+        echo "  [跳过] $name：已应用"
         n_skip=$((n_skip + 1))
         continue
     fi
 
     if [ "$MODE" = "--check" ]; then
         if gitp apply "${DIRARG[@]}" --check "$p" >/dev/null 2>&1; then
-            echo "  - $name：待打（--check 模式，未改动）"
+            echo "  [待应用] $name（--check模式，未修改）"
         else
-            echo "  ✗ $name：打不上 —— 上游 $PROJECT 的代码已变"
+            echo "  [失败] $name：无法应用，上游$PROJECT代码可能已变更"
             fail=$((fail + 1))
         fi
         continue
     fi
 
     if out=$(gitp apply "${DIRARG[@]}" "$p" 2>&1); then
-        echo "  + $name：已打上"
+        echo "  [已应用] $name"
         n_ok=$((n_ok + 1))
     else
-        echo "  ✗ $name：打不上"
+        echo "  [失败] $name：应用失败"
         echo "$out" | sed 's/^/      /'
         fail=$((fail + 1))
     fi
 done
 
 if [ "$fail" -ne 0 ]; then
-    echo "✗ $fail 个补丁失败" >&2
+    echo "失败：共$fail个补丁未能通过" >&2
     exit 1
 fi
 if [ "$MODE" = "--check" ]; then
-    echo "✓ patches/ 与 $PROJECT 一致"
+    echo "检查通过：patches/与$PROJECT一致"
 else
-    echo "✓ 完成（新打 $n_ok，已有 $n_skip）"
+    echo "完成：新应用$n_ok个，已跳过$n_skip个"
 fi
