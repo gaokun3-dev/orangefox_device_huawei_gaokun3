@@ -22,5 +22,6 @@ vendor        /vendor        ext4  ro,barrier=1  wait,slotselect,logical
 # 不在此声明/super：Process_Fstab末尾的Setup_Super_Partition()会自动添加，且Add_Partition()不去重。
 /dev/block/by-name/boot        /boot      emmc  defaults  slotselect
 
-# USB外部存储（v1格式）
-/usb_otg    vfat    /dev/block/sdg1    /dev/block/sdg    flags=fsflags=utf8;display="USB Storage";storage;removable
+# USB外部存储（v1格式）。本机内置盘是NVMe（nvme0n1），首个USB存储设备由内核枚举为/dev/block/sda，
+# 不应沿用UFS手机的sdg节点，本机不会生成该节点。
+/usb_otg    vfat    /dev/block/sda1    /dev/block/sda    flags=fsflags=utf8;display="USB Storage";storage;removable
