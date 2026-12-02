@@ -13,11 +13,6 @@ AB_OTA_PARTITIONS := boot system system_ext product vendor
 
 PRODUCT_LOCALES := en_US zh_CN
 
-TARGET_RECOVERY_DEVICE_MODULES += \
-    libion \
-    libnetutils \
-    libdebuggerd_client
-
 PRODUCT_SOONG_NAMESPACES += $(DEVICE_PATH)
 TARGET_RECOVERY_DEVICE_DIRS += $(DEVICE_PATH)/twrp
 
