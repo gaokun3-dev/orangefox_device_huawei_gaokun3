@@ -1,0 +1,86 @@
+name: Build OrangeFox 12.1
+
+on:
+  push:
+    branches:
+      - ci/build-orangefox-12.1
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+        with:
+          path: device-tree
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex \
+            g++-multilib gcc-multilib git git-lfs gnupg gperf imagemagick \
+            lib32ncurses5-dev lib32readline-dev lib32z1-dev libelf-dev \
+            liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools xsltproc zip zlib1g-dev python3 python-is-python3 \
+            openjdk-11-jdk repo
+
+      - name: Sync OrangeFox 12.1
+        run: |
+          mkdir -p "$HOME/orangefox"
+          cd "$HOME/orangefox"
+          git clone https://gitlab.com/OrangeFox/sync.git
+          cd sync
+          ./orangefox_sync.sh --branch 12.1 --path "$HOME/fox_12.1"
+
+      - name: Apply device recovery patches
+        run: bash "$GITHUB_WORKSPACE/device-tree/patches/apply.sh" "$HOME/fox_12.1"
+
+      - name: Stage device tree and build-only inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir="$GITHUB_WORKSPACE/device-tree"
+          target_dir="$HOME/fox_12.1/device/huawei/gaokun3"
+          test -f "$source_dir/AndroidProducts.mk"
+          test -f "$source_dir/BoardConfig.mk"
+          if [[ -e "$target_dir" || -L "$target_dir" ]]; then
+            echo "::error::Device tree destination already exists: $target_dir"
+            exit 1
+          fi
+          mkdir -p "$target_dir"
+          git -C "$source_dir" archive HEAD \
+            AndroidProducts.mk BoardConfig.mk device-gaokun3.mk \
+            twrp twrp.fstab twrp_gaokun3.mk vendorsetup.sh \
+            | tar -x -C "$target_dir"
+          python3 "$source_dir/scripts/fox-prebuilt-placeholder.py" "$target_dir/prebuilt-boot"
+
+      - name: Build recovery ramdisk
+        shell: bash
+        run: |
+          cd "$HOME/fox_12.1"
+          export ALLOW_MISSING_DEPENDENCIES=true
+          test -r build/envsetup.sh
+          set +e
+          source build/envsetup.sh
+          set -e
+          if ! lunch twrp_gaokun3-eng; then
+            echo '::error::Failed to select twrp_gaokun3-eng'
+            exit 1
+          fi
+          if [[ "${TARGET_PRODUCT:-}" != twrp_gaokun3 || "$(get_build_var TARGET_DEVICE)" != gaokun3 ]]; then
+            echo '::error::Expected product twrp_gaokun3 and device gaokun3'
+            exit 1
+          fi
+          mka recoveryimage -j"$(nproc --all)"
+          test -s out/target/product/gaokun3/recovery.img
+          test -s out/target/product/gaokun3/ramdisk-recovery.cpio
+
+      - name: Upload recovery build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: orangefox-gaokun3-12.1-ramdisk-build
+          path: |
+            ~/fox_12.1/out/target/product/gaokun3/recovery.img
+            ~/fox_12.1/out/target/product/gaokun3/ramdisk-recovery.cpio

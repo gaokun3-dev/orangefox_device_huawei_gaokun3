@@ -84,6 +84,9 @@ BOARD_FLASH_BLOCK_SIZE := 262144
 AB_OTA_UPDATER := true
 AB_OTA_PARTITIONS += boot system system_ext product vendor
 
+# 本机从ESP启动独立recovery；禁止自动将recovery写入Android boot槽。
+OF_NO_REFLASH_CURRENT_ORANGEFOX := 1
+
 # 分区表（TWRP在twrp.cpp中优先读取/etc/twrp.fstab）
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/twrp.fstab
 
