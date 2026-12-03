@@ -43,22 +43,7 @@ BOARD_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_RECOVERYIMAGE_PARTITION_SIZE := 67108864
 BOARD_USES_FULL_RECOVERY_IMAGE := false
 
-# 不使用earlycon=efifb（会导致启动卡死）；保留efi_pstore.pstore_disable=1，避免崩溃日志写满UEFI NVRAM。
-BOARD_KERNEL_CMDLINE := \
-    androidboot.flash.locked=0 androidboot.verifiedbootstate=orange \
-    iommu.passthrough=0 iommu.strict=0 \
-    androidboot.hardware=gaokun3 \
-    androidboot.boot_devices=soc@0/1c20000.pcie \
-    androidboot.selinux=permissive androidboot.veritymode=disabled \
-    firmware_class.path=/vendor/firmware/ \
-    init=/init printk.devkmsg=on deferred_probe_timeout=10 \
-    fw_devlink.sync_state=timeout \
-    console=tty0 \
-    clk_ignore_unused pd_ignore_unused arm64.nopauth efi=noruntime \
-    efi_pstore.pstore_disable=1 \
-    fbcon=rotate:1 usbhid.quirks=0x12d1:0x10b8:0x21000000 \
-    himax_hx83121a_spi.disable_pressure=0 \
-    snd_usb_audio.index=-2,-2,-2,-2
+# 本机从ESP启动独立ramdisk，实际启动参数由systemd-boot条目的options提供；当前设备SELinux为permissive。
 
 # 分区与文件系统
 BOARD_SUPER_PARTITION_SIZE := 12884901888
@@ -83,6 +68,9 @@ BOARD_FLASH_BLOCK_SIZE := 262144
 # 本机没有独立的/recovery分区，不设置OF_AB_DEVICE_WITH_RECOVERY_PARTITION。
 AB_OTA_UPDATER := true
 AB_OTA_PARTITIONS += boot system system_ext product vendor
+
+# 本机从ESP启动独立recovery；禁止自动将recovery写入Android boot槽。
+OF_NO_REFLASH_CURRENT_ORANGEFOX := 1
 
 # 分区表（TWRP在twrp.cpp中优先读取/etc/twrp.fstab）
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/twrp.fstab
@@ -113,12 +101,10 @@ TW_DEFAULT_BRIGHTNESS := 2047
 # 电池
 TW_CUSTOM_BATTERY_PATH := "/sys/class/power_supply/gaokun-ec-battery"
 
-# 功能选项
+# recovery init未配置ffs.mtp FunctionFS，因此禁用MTP。
 TW_EXCLUDE_MTP := true
 
-# /data为明文ext4，未启用加密。
-TW_INCLUDE_CRYPTO := false
-TW_INCLUDE_FBE := false
+# /data为明文ext4，不启用加密支持。
 
 TW_EXTRA_LANGUAGES := true
 TW_INCLUDE_NTFS_3G := true
@@ -131,7 +117,7 @@ TWRP_INCLUDE_LOGCAT := true
 RECOVERY_SDCARD_ON_DATA :=
 
 OF_USE_DMCTL := 1
-OF_QUICK_BACKUP_LIST := /boot;super;
+OF_QUICK_BACKUP_LIST := /boot;/super;
 
 # ramdisk附加模块
 TARGET_RECOVERY_DEVICE_MODULES += \

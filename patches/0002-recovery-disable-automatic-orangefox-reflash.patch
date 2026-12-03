@@ -1,0 +1,36 @@
+From 2d845b21629ae8481a2a04c3ee04bed5364d4e87 Mon Sep 17 00:00:00 2001
+From: SZTMBABY <316590463+SZTMBABY@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 16:58:02 +0800
+Subject: [PATCH] recovery: honor device prohibition on automatic OrangeFox
+ reflash
+
+Devices that boot recovery from an ESP must not have recovery written into either Android boot slot. Keep the automatic post-ROM reflash path compiled out when the device defines OF_NO_REFLASH_CURRENT_ORANGEFOX, including when an older persisted setting enables it.
+
+Origin: local
+
+Upstream-Status: Pending
+---
+ orangefox.cpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/orangefox.cpp b/orangefox.cpp
+index 7e76bc4..7c73d1f 100644
+--- a/orangefox.cpp
++++ b/orangefox.cpp
+@@ -1114,11 +1114,13 @@ void Fox_Post_Zip_Install(const int result)
+ 	#endif
+ 	//---- Virtual A/B compensations ---- //
+ #ifdef AB_OTA_UPDATER
++#ifndef OF_NO_REFLASH_CURRENT_ORANGEFOX
+ 	if (DataManager::GetIntValue(TW_AUTO_REFLASHTWRP_VAR) && TWFunc::IsRecoveryOverwritten()) {
+ 		twrpRepacker repacker;
+ 		repacker.Flash_Current_Twrp();
+ 		TWFunc::IsRecoveryOverwritten(true);
+ 	}
++#endif
+ #endif
+          PartitionManager.Update_System_Details();
+ 	// Run any custom script after completion of all ROM flashing processes
+-- 
+2.56.0.windows.4.niugit
+

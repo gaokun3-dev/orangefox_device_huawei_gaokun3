@@ -1,0 +1,68 @@
+From 7b1389c14ac2be0ac352d30b5059b2b63b14f63d Mon Sep 17 00:00:00 2001
+From: SZTMBABY <316590463+SZTMBABY@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 00:20:49 +0800
+Subject: [PATCH] recovery: initialize quick backup defaults at startup
+
+OF_QUICK_BACKUP_LIST is only applied when the OrangeFox installer
+leaves a marker. Recovery booted directly from the ESP does not use
+that installer and falls back to the stock theme's list.
+
+Initialize the persisted variable in DataManager and remove the
+stock theme and installer assignments. Keep the previous default
+when the device has no override, and let saved settings take
+precedence over the initial value.
+
+Origin: local
+Upstream-Status: Pending
+---
+ data.cpp                                   | 5 +++++
+ gui/theme/portrait_hdpi/resources/vars.xml | 1 -
+ twrp-functions.cpp                         | 4 ----
+ 3 files changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/data.cpp b/data.cpp
+index 1d995b7..df782b5 100755
+--- a/data.cpp
++++ b/data.cpp
+@@ -1154,6 +1154,11 @@ void DataManager::SetDefaultValues()
+   mData.SetValue(TW_BACKUP_NAME, "(Auto Generate)");
+ 
+   // Start of the OrangeFox variables
++#ifdef OF_QUICK_BACKUP_LIST
++  mPersist.SetValue("tw_backup_list_quick", OF_QUICK_BACKUP_LIST);
++#else
++  mPersist.SetValue("tw_backup_list_quick", "/data;/boot;");
++#endif
+   mData.SetValue(FOX_INSTALL_PREBUILT_ZIP, "0");
+   mData.SetValue(FOX_CALL_DEACTIVATION, "0");
+   mData.SetValue(FOX_GOVERNOR_STABLE, TWFunc::Get_Balanced_Governor());
+diff --git a/gui/theme/portrait_hdpi/resources/vars.xml b/gui/theme/portrait_hdpi/resources/vars.xml
+index 7dcffc2..4060eb5 100644
+--- a/gui/theme/portrait_hdpi/resources/vars.xml
++++ b/gui/theme/portrait_hdpi/resources/vars.xml
+@@ -52,7 +52,6 @@
+ 		<variable name="fox_pass_type" value="0" persist="1"/>
+ 		
+ 		<!-- Backups -->
+-		<variable name="tw_backup_list_quick" value="/data;/boot;" persist="1"/>
+ 		<variable name="auto_generate" value="2" persist="1"/>
+ 		
+ 		<!-- Design -->
+diff --git a/twrp-functions.cpp b/twrp-functions.cpp
+index 0a8605a..7a35b71 100755
+--- a/twrp-functions.cpp
++++ b/twrp-functions.cpp
+@@ -3536,10 +3536,6 @@ bool TWFunc::Fresh_Fox_Install()
+   	DataManager::SetValue("first_start", "1");
+   	DataManager::SetValue("of_themes_version", build_theme_ver);
+ 
+-	#ifdef OF_QUICK_BACKUP_LIST
+-  	DataManager::SetValue("tw_backup_list_quick", OF_QUICK_BACKUP_LIST);
+-	#endif
+-
+ 	#ifdef OF_DONT_PATCH_ON_FRESH_INSTALLATION
+ 	    gui_print("Fresh OrangeFox installation - not running the dm-verity/forced-encryption patches\n");
+ 	#else
+-- 
+2.56.0.windows.4.niugit
+
