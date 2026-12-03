@@ -1,30 +1,62 @@
-From 7b1389c14ac2be0ac352d30b5059b2b63b14f63d Mon Sep 17 00:00:00 2001
+From 0c68addf62885cb91928a16fd312db8763cd38da Mon Sep 17 00:00:00 2001
 From: SZTMBABY <316590463+SZTMBABY@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 00:20:49 +0800
-Subject: [PATCH] recovery: initialize quick backup defaults at startup
+Date: Thu, 3 Dec 2026 18:05:19 +0800
+Subject: [PATCH] recovery: migrate legacy quick backup list defaults
 
-OF_QUICK_BACKUP_LIST is only applied when the OrangeFox installer
-leaves a marker. Recovery booted directly from the ESP does not use
-that installer and falls back to the stock theme's list.
-
-Initialize the persisted variable in DataManager and remove the
-stock theme and installer assignments. Keep the previous default
-when the device has no override, and let saved settings take
-precedence over the initial value.
+Migrate the old stock quick backup list to the device-configured list
+when loading persisted settings. Keep customized lists unchanged and
+save the migrated value through the normal settings flush.
 
 Origin: local
 Upstream-Status: Pending
 ---
- data.cpp                                   | 5 +++++
- gui/theme/portrait_hdpi/resources/vars.xml | 1 -
- twrp-functions.cpp                         | 4 ----
- 3 files changed, 5 insertions(+), 5 deletions(-)
+ data.cpp                                   | 21 +++++++++++++++++++++
+ gui/theme/portrait_hdpi/resources/vars.xml |  1 -
+ twrp-functions.cpp                         |  4 ----
+ 3 files changed, 21 insertions(+), 5 deletions(-)
 
 diff --git a/data.cpp b/data.cpp
-index 1d995b7..df782b5 100755
+index 1d995b7..930214d 100755
 --- a/data.cpp
 +++ b/data.cpp
-@@ -1154,6 +1154,11 @@ void DataManager::SetDefaultValues()
+@@ -250,6 +250,20 @@ int DataManager::ResetDefaults()
+   return 0;
+ }
+ 
++static void MigrateQuickBackupList(InfoManager &persist)
++{
++#ifdef OF_QUICK_BACKUP_LIST
++  string current;
++  if (persist.GetValue("tw_backup_list_quick", current) == 0 &&
++      current == "/data;/boot;" && current != OF_QUICK_BACKUP_LIST) {
++    persist.SetValue("tw_backup_list_quick", OF_QUICK_BACKUP_LIST);
++    LOGINFO("Migrated quick backup list from legacy default to '%s'.\n", OF_QUICK_BACKUP_LIST);
++  }
++#else
++  (void)persist;
++#endif
++}
++
+ int DataManager::LoadValues(const string & filename)
+ {
+   string dev_id;
+@@ -266,6 +280,7 @@ int DataManager::LoadValues(const string & filename)
+   // Read in the file, if possible
+   pthread_mutex_lock(&m_valuesLock);
+   mPersist.LoadValues();
++  MigrateQuickBackupList(mPersist);
+ 
+ #ifndef TW_NO_SCREEN_TIMEOUT
+   blankTimer.setTime(mPersist.GetIntValue("tw_screen_timeout_secs"));
+@@ -341,6 +356,7 @@ int DataManager::LoadPersistValues(void)
+   // Read in the file, if possible
+   pthread_mutex_lock(&m_valuesLock);
+   mPersist.LoadValues();
++  MigrateQuickBackupList(mPersist);
+ 
+ #ifndef TW_NO_SCREEN_TIMEOUT
+   blankTimer.setTime(mPersist.GetIntValue("tw_screen_timeout_secs"));
+@@ -1154,6 +1170,11 @@ void DataManager::SetDefaultValues()
    mData.SetValue(TW_BACKUP_NAME, "(Auto Generate)");
  
    // Start of the OrangeFox variables
