@@ -1,4 +1,6 @@
+From b85bfb6ed159e1db5e388c1a1712c5f9e70194a0 Mon Sep 17 00:00:00 2001
 From: SZTMBABY <316590463+SZTMBABY@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 13:56:59 +0800
 Subject: [PATCH] recovery: include the filesystem AID definitions for backups
 
 The backup path uses AID_MEDIA_RW even when recovery crypto is disabled.
@@ -26,3 +28,6 @@ index b52a7d4..15faaed 100755
  #include "variables.h"
  #include "twcommon.h"
  #include "partitions.hpp"
+-- 
+2.56.0.windows.3
+
