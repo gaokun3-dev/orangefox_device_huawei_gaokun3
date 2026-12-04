@@ -1,2 +1,6 @@
 # 预置内核与DTB，获取方式见README.md
 /prebuilt-boot/
+
+# 运行测试脚本时生成的字节码缓存
+__pycache__/
+*.pyc
