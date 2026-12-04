@@ -37,6 +37,11 @@ jobs:
       - name: Apply device recovery patches
         run: bash "$GITHUB_WORKSPACE/device-tree/patches/apply.sh" "$HOME/fox_12.1"
 
+      - name: Check automatic reflash guard
+        run: |
+          python3 "$GITHUB_WORKSPACE/device-tree/tests/reflash-guard/check-reflash-guard.py" \
+            --require-compiler "$HOME/fox_12.1"
+
       - name: Stage device tree and build-only inputs
         shell: bash
         run: |
