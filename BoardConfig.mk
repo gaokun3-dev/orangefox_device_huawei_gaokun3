@@ -121,6 +121,9 @@ RECOVERY_SDCARD_ON_DATA :=
 OF_USE_DMCTL := 1
 OF_QUICK_BACKUP_LIST := /boot;/super;
 
+# update_engine使用HIDL boot control；ROM的AIDL服务不提供passthrough实现。
+TARGET_RECOVERY_DEVICE_MODULES += android.hardware.boot@1.2-impl.recovery
+
 # ramdisk附加模块
 TARGET_RECOVERY_DEVICE_MODULES += \
     libion \
