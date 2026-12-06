@@ -82,6 +82,11 @@ jobs:
           test -s out/target/product/gaokun3/recovery.img
           test -s out/target/product/gaokun3/ramdisk-recovery.cpio
 
+      - name: Check boot control in recovery ramdisk
+        run: |
+          python3 "$GITHUB_WORKSPACE/device-tree/tests/boot-control/check-ramdisk.py" \
+            "$HOME/fox_12.1/out/target/product/gaokun3/ramdisk-recovery.cpio"
+
       - name: Upload recovery build artifacts
         uses: actions/upload-artifact@v4
         with:
