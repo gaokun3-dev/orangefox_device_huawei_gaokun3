@@ -12,11 +12,17 @@ class CheckError(Exception):
     pass
 
 
+class Entries(dict):
+    def __init__(self):
+        super().__init__()
+        self.modes = {}
+
+
 def read_cpio(path):
     data = path.read_bytes()
     if data.startswith(b"\x1f\x8b"):
         data = gzip.decompress(data)
-    entries = {}
+    entries = Entries()
     pos = 0
     while pos + 110 <= len(data):
         header = data[pos:pos + 110]
@@ -45,6 +51,7 @@ def read_cpio(path):
         if name in entries:
             raise CheckError(f"Duplicate cpio entry: {name}")
         entries[name] = payload
+        entries.modes[name] = fields[1]
     raise CheckError("Missing cpio trailer")
 
 
@@ -55,6 +62,8 @@ def elf_info(data, name):
         raise CheckError(f"Not an AArch64 ELF file: {name}")
     shoff = struct.unpack_from("<Q", data, 40)[0]
     shentsize, shnum = struct.unpack_from("<HH", data, 58)
+    if not shoff or not shnum:
+        raise CheckError(f"ELF section headers are required by this checker: {name}")
     if shentsize < 64 or shoff + shentsize * shnum > len(data):
         raise CheckError(f"Invalid ELF section table: {name}")
     sections = [struct.unpack_from("<IIQQQQIIQQ", data, shoff + i * shentsize)
@@ -103,6 +112,23 @@ def check(entries):
         raise CheckError(f"Missing HIDL passthrough implementation: {library}")
     if service not in entries:
         raise CheckError(f"Missing HIDL service: {service}")
+    mode = entries.modes.get(service, 0)
+    if mode & 0o170000 != 0o100000 or not mode & 0o111:
+        raise CheckError("HIDL service is not an executable regular file")
+    # 当前ramdisk的recovery命名空间只搜索/system/lib64；配置变化时要求重审。
+    config = entries.get("system/etc/ld.config.txt", b"").decode("utf-8")
+    section = ""
+    search = []
+    for raw_line in config.splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if line.startswith("["):
+            section = line
+        elif section == "[recovery]" and line.startswith("namespace.default.search.paths"):
+            key, separator, value = line.partition("=")
+            if separator and key.strip() in ("namespace.default.search.paths", "namespace.default.search.paths +"):
+                search.extend(value.strip().split(":"))
+    if search != ["/system/${LIB}"]:
+        raise CheckError(f"Unsupported recovery linker search paths: {search}")
     needed, exports = elf_info(entries[library], library)
     if "HIDL_FETCH_IBootControl" not in exports:
         raise CheckError("HIDL implementation does not export HIDL_FETCH_IBootControl")
@@ -118,18 +144,33 @@ def check(entries):
         visited.add(path)
         deps, _ = elf_info(entries[path], path)
         for dependency in deps:
-            candidates = [f"system/lib64/{dependency}", f"system/lib64/bootstrap/{dependency}",
-                          f"vendor/lib64/{dependency}"]
+            candidates = [f"system/lib64/{dependency}"]
             found = next((candidate for candidate in candidates if candidate in entries), None)
             if found is None:
                 raise CheckError(f"Missing dependency {dependency}, required by {path}")
             pending.append(found)
-    init_files = {name: content for name, content in entries.items()
-                  if name.endswith("android.hardware.boot@1.2-service.rc")}
-    if not any(b"/system/bin/android.hardware.boot@1.2-service" in content
-               and b"interface android.hardware.boot@1.2::IBootControl default" in content
-               for content in init_files.values()):
-        raise CheckError("Missing recovery boot@1.2 init service declaration")
+    required = {("interface", f"android.hardware.boot@{version}::IBootControl", "default")
+                for version in ("1.0", "1.1", "1.2")}
+    found_service = False
+    for name, content in entries.items():
+        if not name.startswith("system/etc/init/") or not name.endswith(".rc"):
+            continue
+        active = False
+        interfaces = set()
+        for raw_line in content.decode("utf-8").splitlines() + ["end"]:
+            line = raw_line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            tokens = tuple(line.split())
+            if raw_line[:1] not in (" ", "\t"):
+                if active and required <= interfaces:
+                    found_service = True
+                active = tokens == ("service", "boot-hal-1-2", "/" + service)
+                interfaces = set()
+            elif active and tokens[0] == "interface":
+                interfaces.add(tokens)
+    if not found_service:
+        raise CheckError("Missing recovery boot@1.2 init service declaration or inherited interfaces")
     print(f"PASS: boot@1.2 service, passthrough implementation and {len(visited)} ELF dependencies")
     print("Runtime service registration and complete OTA installation still require device tests.")
 

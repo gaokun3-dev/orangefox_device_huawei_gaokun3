@@ -8,7 +8,15 @@ OrangeFox12.1的`update_engine_sideload`使用HIDL boot control。设备的Andro
 python3 tests/boot-control/check-ramdisk.py ramdisk-recovery.cpio
 ```
 
-也可传入gzip压缩的`ramdisk.img`。检查器直接读取newc归档，检查64位实现库的路径、AArch64架构、`HIDL_FETCH_IBootControl`导出符号、1.2接口依赖、服务与实现的传递依赖，以及init服务声明。CI在上传产物前执行此检查，缺失即失败。
+也可传入gzip压缩的`ramdisk.img`。检查器直接读取newc归档，检查64位实现库的路径、AArch64架构、`HIDL_FETCH_IBootControl`动态导出符号、1.2接口依赖、服务执行权限及传递依赖，以及同一init服务块中未注释的1.0/1.1/1.2接口声明。依赖仅接受`system/lib64`，并断言成品的recovery链接器搜索路径与此一致。CI在上传产物前执行此检查，缺失即失败。
+
+用真实成品的内存变异验证检查器，无需解包写入或接入设备：
+
+```sh
+python3 tests/boot-control/test-check-ramdisk.py ramdisk-recovery.cpio
+```
+
+检查器要求ELF保留节头；无节头时明确拒绝，不能据此认定该库在动态链接器中不可加载。
 
 旧版`37523b2`产物执行结果：
 
